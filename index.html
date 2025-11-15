@@ -1,0 +1,556 @@
+<!doctype html>
+
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Library Offline App (LocalStorage + Google Form Backup)</title>
+  <style>
+    *{box-sizing:border-box;font-family:Arial, Helvetica, sans-serif}
+    body{background:#f4f6f9;padding:20px}
+    .wrap{max-width:1100px;margin:0 auto;background:#fff;padding:20px;border-radius:12px;box-shadow:0 6px 30px rgba(2,6,23,0.08)}
+    h1{font-size:22px;text-align:center;margin-bottom:10px}
+    .row{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+    .card{flex:1;min-width:260px;background:#fbfcfd;border:1px solid #eef2f7;padding:14px;border-radius:10px}
+    label{display:block;font-size:13px;color:#333;margin-bottom:6px}
+    input[type=text], input[type=number], input[type=date], select, textarea{width:100%;padding:8px;border-radius:8px;border:1px solid #dfe6ee}
+    button{background:#1976d2;color:#fff;border:none;padding:10px 12px;border-radius:8px;cursor:pointer;font-weight:600}
+    button.ghost{background:transparent;color:#1976d2;border:1px dashed #cfe0fb}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th, td{padding:8px;border-bottom:1px solid #eef2f7;text-align:left}
+    th{background:#1976d2;color:#fff;border-top-left-radius:6px}
+    .small{font-size:13px;color:#666}
+    .flex{display:flex;gap:8px;align-items:center}
+    .actions button{padding:6px 8px;font-size:13px}
+    .settings{background:#fff7e6;border:1px solid #ffe6a8}
+    .notice{background:#e9f7ef;border:1px solid #c7eed3;padding:8px;border-radius:8px;margin-bottom:8px}
+    .danger{background:#fdecea;border:1px solid #fccfcf;padding:8px;border-radius:8px;margin-bottom:8px}
+    footer{margin-top:14px;text-align:center;color:#666;font-size:13px}
+    @media(max-width:700px){.row{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Library Offline App — LocalStorage + Google Form Backup</h1>
+    <p class="small">Use this on a single computer: double-click <strong>index.html</strong> to open. Works offline. Backup to Google Form when internet is available.</p><div class="row">
+  <div class="card">
+    <h3>Books</h3>
+    <label>Title</label>
+    <input id="bookTitle" type="text" placeholder="Book title">
+    <label>Author</label>
+    <input id="bookAuthor" type="text" placeholder="Author">
+    <label>Copies</label>
+    <input id="bookCopies" type="number" min="1" value="1">
+    <div style="margin-top:8px" class="flex"><button id="addBookBtn">Add Book</button><button id="clearBooks" class="ghost">Clear Books</button></div>
+    <div id="booksMsg" class="small"></div>
+
+    <div style="margin-top:12px">
+      <table id="booksTable"><thead><tr><th>Title</th><th>Author</th><th>Copies</th><th>Actions</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Students</h3>
+    <label>Name</label>
+    <input id="studentName" type="text" placeholder="Student name">
+    <label>Roll / ID</label>
+    <input id="studentRoll" type="text" placeholder="Roll or ID">
+    <div style="margin-top:8px" class="flex"><button id="addStudentBtn">Add Student</button><button id="clearStudents" class="ghost">Clear Students</button></div>
+    <div id="studentsMsg" class="small"></div>
+
+    <div style="margin-top:12px">
+      <table id="studentsTable"><thead><tr><th>Name</th><th>Roll</th><th>Actions</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Issue / Return</h3>
+    <label>Choose Student</label>
+    <select id="issueStudent"></select>
+    <label>Choose Book</label>
+    <select id="issueBook"></select>
+    <label>Issue Date</label>
+    <input id="issueDate" type="date">
+    <label>Return Date (optional)</label>
+    <input id="returnDate" type="date">
+    <div style="margin-top:8px" class="flex"><button id="issueBtn">Issue Book</button><button id="returnBtn" class="ghost">Return Book</button></div>
+    <div id="issuesMsg" class="small"></div>
+
+    <div style="margin-top:12px">
+      <table id="issuesTable"><thead><tr><th>Student</th><th>Book</th><th>Issue</th><th>Return</th><th>Actions</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="card settings">
+    <h3>Google Form Backup Settings</h3>
+    <p class="small">Create a Google Form with fields for Student Name, Book Title, Issue Date, Return Date. Then open the form, choose <strong>Send &gt; Link</strong> and copy the form action URL (use the form's <code>/formResponse</code> URL). Paste below.</p>
+    <label>Form Action URL (ends with <code>/formResponse</code>)</label>
+    <input id="gfAction" type="text" placeholder="https://docs.google.com/forms/d/e/XXX/formResponse">
+    <label>Field name for Student (entry.xxxxxx)</label>
+    <input id="gfStudentField" type="text" placeholder="entry.123456789">
+    <label>Field name for Book</label>
+    <input id="gfBookField" type="text" placeholder="entry.987654321">
+    <label>Field name for Issue Date</label>
+    <input id="gfIssueField" type="text" placeholder="entry.111111111">
+    <label>Field name for Return Date</label>
+    <input id="gfReturnField" type="text" placeholder="entry.222222222">
+    <div style="margin-top:8px" class="flex"><button id="saveGf">Save Settings</button><button id="backupAll" class="ghost">Backup Now</button></div>
+    <div id="gfMsg" class="small"></div>
+  </div>
+
+  <div class="card">
+    <h3>Search / Export</h3>
+    <label>Search books or students</label>
+    <input id="searchInput" type="text" placeholder="Search by book title, author or student name">
+    <div style="margin-top:8px" class="flex"><button id="searchBtn">Search</button><button id="exportBtn" class="ghost">Export JSON</button></div>
+    <div id="searchResults" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <h3>App Controls</h3>
+    <div class="notice small">Data stored locally in browser storage (LocalStorage). Works offline. Use Google Form backup to save online copy when internet is available.</div>
+    <div class="danger small">If user clears browser data or uses incognito, local data may be lost. Export JSON to keep copy.</div>
+    <div style="margin-top:8px" class="flex"><button id="importBtn" class="ghost">Import JSON</button><button id="clearAll" class="ghost">Clear Everything</button></div>
+    <input id="importFile" type="file" accept="application/json" style="display:none">
+  </div>
+</div>
+
+<footer>Made for offline college library. Double-click <strong>index.html</strong> to open. — Tip: keep a copy of exported JSON as extra backup.</footer>
+
+  </div>  <script>
+    // ----- Storage keys -----
+    const KEY_BOOKS = 'library_books_v1';
+    const KEY_STUDENTS = 'library_students_v1';
+    const KEY_ISSUES = 'library_issues_v1';
+    const KEY_GF = 'library_gf_settings_v1';
+
+    // ----- Helpers -----
+    const $ = id => document.getElementById(id);
+    const read = (k) => JSON.parse(localStorage.getItem(k) || '[]');
+    const write = (k,v) => localStorage.setItem(k, JSON.stringify(v));
+
+    // ----- Load initial data -----
+    function uid(prefix='id'){ return prefix + Date.now() + Math.floor(Math.random()*999); }
+    let books = read(KEY_BOOKS);
+    let students = read(KEY_STUDENTS);
+    let issues = read(KEY_ISSUES);
+    let gf = JSON.parse(localStorage.getItem(KEY_GF) || '{}');
+
+    // ----- DOM elements -----
+    const booksTableTbody = document.querySelector('#booksTable tbody');
+    const studentsTableTbody = document.querySelector('#studentsTable tbody');
+    const issuesTableTbody = document.querySelector('#issuesTable tbody');
+    const issueStudentSelect = $('issueStudent');
+    const issueBookSelect = $('issueBook');
+
+    // ----- Render functions -----
+    function renderBooks(){
+      booksTableTbody.innerHTML = '';
+      issueBookSelect.innerHTML = '';
+      books.forEach(b => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${escapeHtml(b.title)}</td><td>${escapeHtml(b.author)}</td><td>${b.copies}</td><td class="actions"><button onclick="editBook('${b.id}')">Edit</button> <button onclick="deleteBook('${b.id}')">Delete</button></td>`;
+        booksTableTbody.appendChild(tr);
+        const opt = document.createElement('option'); opt.value = b.id; opt.text = `${b.title} (${b.copies})`; issueBookSelect.appendChild(opt);
+      });
+    }
+    function renderStudents(){
+      studentsTableTbody.innerHTML = '';
+      issueStudentSelect.innerHTML = '';
+      students.forEach(s => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.roll)}</td><td class="actions"><button onclick="editStudent('${s.id}')">Edit</button> <button onclick="deleteStudent('${s.id}')">Delete</button></td>`;
+        studentsTableTbody.appendChild(tr);
+        const opt = document.createElement('option'); opt.value = s.id; opt.text = `${s.name} - ${s.roll || ''}`; issueStudentSelect.appendChild(opt);
+      });
+    }
+    function renderIssues(){
+      issuesTableTbody.innerHTML = '';
+      issues.forEach(it => {
+        const student = students.find(s=>s.id===it.studentId) || {name:'[deleted]'};
+        const book = books.find(b=>b.id===it.bookId) || {title:'[deleted]'};
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${escapeHtml(student.name)}</td><td>${escapeHtml(book.title)}</td><td>${it.issueDate || ''}</td><td>${it.returnDate||''}</td><td class="actions"><button onclick="markReturned('${it.id}')">Mark Returned</button> <button onclick="removeIssue('${it.id}')">Delete</button></td>`;
+        issuesTableTbody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(text){ if(!text) return ''; return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    // ----- CRUD for Books -----
+    $('addBookBtn').addEventListener('click', ()=>{
+      const title = $('bookTitle').value.trim();
+      const author = $('bookAuthor').value.trim();
+      const copies = parseInt($('bookCopies').value) || 1;
+      if(!title){ $('booksMsg').textContent='Enter book title'; return; }
+      const b = {id:uid('b'), title, author, copies};
+      books.push(b); write(KEY_BOOKS, books); renderBooks(); $('booksMsg').textContent='Book added'; $('bookTitle').value=''; $('bookAuthor').value='';
+      backupToGoogleForm({type:'book', data:b});
+    });
+    window.deleteBook = function(id){ books = books.filter(b=>b.id!==id); write(KEY_BOOKS, books); renderBooks(); }
+    window.editBook = function(id){ const b = books.find(x=>x.id===id); if(!b) return alert('Not found'); const newTitle = prompt('Edit title', b.title); if(newTitle===null) return; b.title = newTitle.trim() || b.title; const newAuthor = prompt('Edit author', b.author); if(newAuthor!==null) b.author = newAuthor.trim(); const newCopies = prompt('Copies', b.copies); if(newCopies!==null) b.copies = parseInt(newCopies)||b.copies; write(KEY_BOOKS, books); renderBooks(); }
+    $('clearBooks').addEventListener('click', ()=>{ if(confirm('Clear all books?')){ books=[]; write(KEY_BOOKS,books); renderBooks(); } });
+
+    // ----- CRUD for Students -----
+    $('addStudentBtn').addEventListener('click', ()=>{
+      const name = $('studentName').value.trim();
+      const roll = $('studentRoll').value.trim();
+      if(!name){ $('studentsMsg').textContent='Enter student name'; return; }
+      const s = {id:uid('s'), name, roll};
+      students.push(s); write(KEY_STUDENTS, students); renderStudents(); $('studentsMsg').textContent='Student added'; $('studentName').value=''; $('studentRoll').value='';
+      backupToGoogleForm({type:'student', data:s});
+    });
+    window.deleteStudent = function(id){ students = students.filter(s=>s.id!==id); write(KEY_STUDENTS, students); renderStudents(); }
+    window.editStudent = function(id){ const s = students.find(x=>x.id===id); if(!s) return alert('Not found'); const newName = prompt('Edit name', s.name); if(newName===null) return; s.name = newName.trim() || s.name; const newRoll = prompt('Edit roll', s.roll); if(newRoll!==null) s.roll = newRoll.trim(); write(KEY_STUDENTS, students); renderStudents(); }
+    $('clearStudents').addEventListener('click', ()=>{ if(confirm('Clear all students?')){ students=[]; write(KEY_STUDENTS,students); renderStudents(); } });
+
+    // ----- Issues -----
+    $('issueBtn').addEventListener('click', ()=>{
+      const sid = issueStudentSelect.value; const bid = issueBookSelect.value; const idate = $('issueDate').value; const rdate = $('returnDate').value;
+      if(!sid||!bid){ $('issuesMsg').textContent='Select student and book'; return; }
+      // decrement copy
+      const book = books.find(b=>b.id===bid); if(book && book.copies>0) book.copies = book.copies-1; else { $('issuesMsg').textContent='Book not available'; return; }
+      const it = {id:uid('i'), studentId:sid, bookId:bid, issueDate:idate || todayStr(), returnDate:rdate || '' };
+      issues.push(it); write(KEY_BOOKS, books); write(KEY_ISSUES, issues); renderBooks(); renderIssues(); $('issuesMsg').textContent='Book issued';
+      backupToGoogleForm({type:'issue', data:{student:students.find(s=>s.id===sid)||{}, book:book, issueDate:it.issueDate, returnDate:it.returnDate}});
+    });
+    window.markReturned = function(issueId){ const it = issues.find(x=>x.id===issueId); if(!it) return; const book = books.find(b=>b.id===it.bookId); if(book) book.copies = (parseInt(book.copies)||0) + 1; it.returnDate = todayStr(); write(KEY_BOOKS, books); write(KEY_ISSUES, issues); renderBooks(); renderIssues(); }
+    window.removeIssue = function(id){ issues = issues.filter(i=>i.id!==id); write(KEY_ISSUES, issues); renderIssues(); }
+    $('returnBtn').addEventListener('click', ()=>{ const sid = issueStudentSelect.value; const bid = issueBookSelect.value; if(!sid||!bid){ $('issuesMsg').textContent='Select student and book'; return; } // find issue
+      const it = issues.find(i=>i.studentId===sid && i.bookId===bid && !i.returnDate); if(!it){ $('issuesMsg').textContent='No active issue found for this student and book'; return; }
+      markReturned(it.id);
+    });
+
+    // ----- Search / Export -----
+    $('searchBtn').addEventListener('click', ()=>{
+      const q = $('searchInput').value.trim().toLowerCase(); const res = [];
+      books.forEach(b=>{ if(b.title.toLowerCase().includes(q) || (b.author||'').toLowerCase().includes(q)) res.push({type:'book', item:b}); });
+      students.forEach(s=>{ if(s.name.toLowerCase().includes(q) || (s.roll||'').toLowerCase().includes(q)) res.push({type:'student', item:s}); });
+      const div = $('searchResults'); div.innerHTML = '';
+      if(!q){ div.textContent='Enter search query'; return; }
+      if(res.length===0) div.textContent='No results';
+      res.forEach(r=>{ const p = document.createElement('div'); p.className='small'; p.textContent = r.type.toUpperCase() + ' — ' + JSON.stringify(r.item); div.appendChild(p); });
+    });
+    $('exportBtn').addEventListener('click', ()=>{
+      const data = {books, students, issues}; const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'library_backup_' + Date.now() + '.json'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    // ----- Import / Clear -----
+    $('importBtn').addEventListener('click', ()=>{ $('importFile').click(); });
+    $('importFile').addEventListener('change', (e)=>{
+      const f = e.target.files[0]; if(!f) return; const reader = new FileReader(); reader.onload = (ev)=>{
+        try{ const data = JSON.parse(ev.target.result); books = data.books||[]; students = data.students||[]; issues = data.issues||[]; write(KEY_BOOKS,books); write(KEY_STUDENTS,students); write(KEY_ISSUES,issues); renderAll(); alert('Imported'); }catch(err){ alert('Invalid JSON') }
+      }; reader.readAsText(f);
+    });
+    $('clearAll').addEventListener('click', ()=>{ if(confirm('Clear ALL local data?')){ localStorage.removeItem(KEY_BOOKS); localStorage.removeItem(KEY_STUDENTS); localStorage.removeItem(KEY_ISSUES); books=[]; students=[]; issues=[]; renderAll(); } });
+
+    // ----- Google Form settings -----
+    $('saveGf').addEventListener('click', ()=>{
+      const action = $('gfAction').value.trim(); const sField = $('gfStudentField').value.trim(); const bField = $('gfBookField').value.trim(); const iField = $('gfIssueField').value.trim(); const rField = $('gfReturnField').value.trim();
+      if(!action || !sField) { $('gfMsg').textContent='Enter form action and student field'; return; }
+      gf = {action, sField, bField, iField, rField}; localStorage.setItem(KEY_GF, JSON.stringify(gf)); $('gfMsg').textContent='Saved';
+    });
+    $('backupAll').addEventListener('click', ()=>{ backupAllToGoogle(); });
+
+    // load gf to inputs
+    function loadGfToInputs(){ if(gf){ $('gfAction').value = gf.action || ''; $('gfStudentField').value = gf.sField || ''; $('gfBookField').value = gf.bField || ''; $('gfIssueField').value = gf.iField || ''; $('gfReturnField').value = gf.rField || ''; } }
+
+    // ----- Backup functions -----
+    function backupToGoogleForm(payload){
+      // payload: {type:'book'|'student'|'issue', data: {...}}
+      if(!gf || !gf.action) return; // no settings
+      // prepare body according to fields
+      const body = {};
+      if(payload.type==='book'){
+        if(gf.bField) body[gf.bField] = payload.data.title + ' | ' + payload.data.author;
+        if(gf.iField) body[gf.iField] = '';
+        if(gf.sField) body[gf.sField] = '';
+        if(gf.rField) body[gf.rField] = '';
+      } else if(payload.type==='student'){
+        if(gf.sField) body[gf.sField] = payload.data.name + (payload.data.roll? (' - ' + payload.data.roll):'');
+      } else if(payload.type==='issue'){
+        if(gf.sField) body[gf.sField] = (payload.data.student && payload.data.student.name) || '';
+        if(gf.bField) body[gf.bField] = (payload.data.book && payload.data.book.title) || '';
+        if(gf.iField) body[gf.iField] = payload.data.issueDate || '';
+        if(gf.rField) body[gf.rField] = payload.data.returnDate || '';
+      }
+      // always POST but using no-cors mode (Google Forms accepts it)
+      const formData = new URLSearchParams(); for(const k in body) formData.append(k, body[k]);
+      try{
+        fetch(gf.action, { method:'POST', mode:'no-cors', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: formData }).catch(e=>console.warn('backup fetch',e));
+      }catch(e){ console.warn('backup error', e); }
+    }
+
+    function backupAllToGoogle(){ if(!gf || !gf.action) { alert('Set Google Form settings first'); return; }
+      // push all issues (most important), also students and books optionally
+      issues.forEach(it=>{
+        const data = {student: students.find(s=>s.id===it.studentId)||{}, book: books.find(b=>b.id===it.bookId)||{}, issueDate: it.issueDate, returnDate: it.returnDate};
+        backupToGoogleForm({type:'issue', data});
+      });
+      students.forEach(s=>backupToGoogleForm({type:'student', data:s}));
+      books.forEach(b=>backupToGoogleForm({type:'book', data:b}));
+      alert('Backup requests sent (browser must have internet).');
+    }
+
+    // ----- Utilities -----
+    function todayStr(){ const d = new Date(); return d.toISOString().split('T')[0]; }
+    function renderAll(){ renderBooks(); renderStudents(); renderIssues(); loadGfToInputs(); }
+
+    // ----- Init -----
+    renderAll();
+
+    // ----- Small UX improvements -----
+    // prefill date
+    if(!$('issueDate').value) $('issueDate').value = todayStr();
+
+    // ----- Expose some functions for inline onclick calls -----
+    window.renderAll = renderAll;
+
+    // ----- Init -----
+    renderAll();
+
+    // ----- Small UX improvements -----
+    // prefill date
+    if(!$('issueDate').value) $('issueDate').value = todayStr();
+
+    // ----- Extra Features Added Below -----
+
+    // ----- Settings for return/fine and auto-backup -----
+    const DEFAULTS_KEY = 'library_app_settings_v1';
+    let appSettings = JSON.parse(localStorage.getItem(DEFAULTS_KEY) || JSON.stringify({ dueDays:14, finePerDay:5, autoBackup:'none', lastAutoBackup: null, darkMode:false, librarianPassword:'' }));
+
+    function saveAppSettings(){ localStorage.setItem(DEFAULTS_KEY, JSON.stringify(appSettings)); }
+
+    // Insert settings UI dynamically
+    const controlsCard = document.createElement('div'); controlsCard.className='card'; controlsCard.innerHTML = `
+      <h3>App Preferences</h3>
+      <label>Default Due Days (for issue)</label>
+      <input id="prefDueDays" type="number" min="1" value="${appSettings.dueDays}">
+      <label>Fine per late day (₹)</label>
+      <input id="prefFinePerDay" type="number" min="0" value="${appSettings.finePerDay}">
+      <label>Auto Backup</label>
+      <select id="prefAutoBackup"><option value="none">None</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select>
+      <label>Librarian Password (set to protect app)</label>
+      <input id="prefPassword" type="password" placeholder="leave empty for no password">
+      <div style="margin-top:8px" class="flex"><button id="savePrefs">Save Preferences</button><button id="toggleDark" class="ghost">Toggle Dark Mode</button></div>
+      <div id="prefsMsg" class="small"></div>
+    `;
+    document.querySelector('.wrap').insertBefore(controlsCard, document.querySelector('footer'));
+
+    // apply saved dark mode
+    if(appSettings.darkMode) document.body.classList.add('dark-mode');
+
+    // attach prefs events
+    document.getElementById('prefAutoBackup').value = appSettings.autoBackup || 'none';
+    document.getElementById('savePrefs').addEventListener('click', ()=>{
+      const due = parseInt(document.getElementById('prefDueDays').value)||14;
+      const fine = parseInt(document.getElementById('prefFinePerDay').value)||5;
+      const autoB = document.getElementById('prefAutoBackup').value;
+      const pwd = document.getElementById('prefPassword').value;
+      appSettings.dueDays = due; appSettings.finePerDay = fine; appSettings.autoBackup = autoB; if(pwd) appSettings.librarianPassword = pwd;
+      saveAppSettings(); document.getElementById('prefsMsg').textContent = 'Preferences saved';
+    });
+
+    document.getElementById('toggleDark').addEventListener('click', ()=>{
+      appSettings.darkMode = !appSettings.darkMode; saveAppSettings(); document.body.classList.toggle('dark-mode');
+    });
+
+    // ----- Auto backup runner (runs on app load & periodically) -----
+    function checkAutoBackup(){
+      if(!appSettings.autoBackup || appSettings.autoBackup==='none') return;
+      const last = appSettings.lastAutoBackup ? new Date(appSettings.lastAutoBackup) : null;
+      const now = new Date();
+      let should = false;
+      if(!last) should = true;
+      else if(appSettings.autoBackup==='daily'){
+        const diff = now - last; if(diff > (24*60*60*1000)) should = true;
+      } else if(appSettings.autoBackup==='weekly'){
+        const diff = now - last; if(diff > (7*24*60*60*1000)) should = true;
+      }
+      if(should){ backupAllToGoogle(); appSettings.lastAutoBackup = now.toISOString(); saveAppSettings(); }
+    }
+    // run on load
+    checkAutoBackup();
+
+    // run periodic check every hour (if app left open)
+    setInterval(checkAutoBackup, 60*60*1000);
+
+    // ----- Issue improvements: set default due date automatically and calculate fine on return -----
+    // update issue button to auto-fill returnDate if empty
+    document.getElementById('issueBtn').addEventListener('click', ()=>{
+      const dueDays = appSettings.dueDays || 14;
+      if(!$('returnDate').value){ const d = new Date(); d.setDate(d.getDate() + dueDays); $('returnDate').value = d.toISOString().split('T')[0]; }
+    });
+
+    // modify markReturned to compute fine
+    const origMarkReturned = window.markReturned;
+    window.markReturned = function(issueId){
+      const it = issues.find(x=>x.id===issueId); if(!it) return; const book = books.find(b=>b.id===it.bookId); if(book) book.copies = (parseInt(book.copies)||0) + 1;
+      // compute fine
+      const due = new Date(it.returnDate || it.issueDate);
+      const returned = new Date(todayStr());
+      const diffDays = Math.floor((returned - due)/(1000*60*60*24));
+      let fine = 0;
+      if(diffDays>0) fine = diffDays * (appSettings.finePerDay || 5);
+      it.returnDate = todayStr(); write(KEY_BOOKS, books); write(KEY_ISSUES, issues); renderBooks(); renderIssues();
+      if(fine>0) alert('Book returned. Late by '+diffDays+' days. Fine: ₹'+fine);
+      else alert('Book returned. No fine.');
+    }
+
+    // ----- Full search & filter UI (issues filter by date, student, book) -----
+    const searchCard = document.createElement('div'); searchCard.className='card'; searchCard.innerHTML = `
+      <h3>Advanced Search / Filter</h3>
+      <label>Type</label>
+      <select id="advType"><option value="all">All</option><option value="books">Books</option><option value="students">Students</option><option value="issues">Issues</option></select>
+      <label>Keyword</label>
+      <input id="advKeyword" type="text" placeholder="Search text">
+      <label>From Date</label>
+      <input id="advFrom" type="date">
+      <label>To Date</label>
+      <input id="advTo" type="date">
+      <div style="margin-top:8px" class="flex"><button id="advSearchBtn">Search</button><button id="advClearBtn" class="ghost">Clear</button></div>
+      <div id="advResults" style="margin-top:10px"></div>
+    `;
+    document.querySelector('.wrap').insertBefore(searchCard, document.querySelector('.wrap').children[2]);
+
+    document.getElementById('advSearchBtn').addEventListener('click', ()=>{
+      const type = document.getElementById('advType').value; const kw = document.getElementById('advKeyword').value.trim().toLowerCase(); const from = document.getElementById('advFrom').value; const to = document.getElementById('advTo').value;
+      const resDiv = document.getElementById('advResults'); resDiv.innerHTML = '';
+      if(type==='books' || type==='all'){
+        books.filter(b=>!kw||b.title.toLowerCase().includes(kw)|| (b.author||'').toLowerCase().includes(kw)).forEach(b=>{ const p=document.createElement('div'); p.className='small'; p.textContent = 'BOOK — '+b.title+' | '+b.author+' | copies:'+b.copies; resDiv.appendChild(p); });
+      }
+      if(type==='students' || type==='all'){
+        students.filter(s=>!kw||s.name.toLowerCase().includes(kw)|| (s.roll||'').toLowerCase().includes(kw)).forEach(s=>{ const p=document.createElement('div'); p.className='small'; p.textContent = 'STUDENT — '+s.name+' | '+s.roll; resDiv.appendChild(p); });
+      }
+      if(type==='issues' || type==='all'){
+        issues.filter(it=>{
+          if(kw){ const st = (students.find(s=>s.id===it.studentId)||{}).name || ''; const bk = (books.find(b=>b.id===it.bookId)||{}).title || ''; if(!(st.toLowerCase().includes(kw) || bk.toLowerCase().includes(kw))) return false; }
+          if(from){ const d = new Date(it.issueDate); if(d < new Date(from)) return false; }
+          if(to){ const d = new Date(it.issueDate); if(d > new Date(to)) return false; }
+          return true;
+        }).forEach(it=>{ const st = students.find(s=>s.id===it.studentId)||{name:'[deleted]'}; const bk = books.find(b=>b.id===it.bookId)||{title:'[deleted]'}; const p=document.createElement('div'); p.className='small'; p.textContent = 'ISSUE — '+st.name+' | '+bk.title+' | issue:'+it.issueDate+' | return:'+it.returnDate; resDiv.appendChild(p); });
+      }
+    });
+    document.getElementById('advClearBtn').addEventListener('click', ()=>{ document.getElementById('advResults').innerHTML=''; document.getElementById('advKeyword').value=''; document.getElementById('advFrom').value=''; document.getElementById('advTo').value=''; });
+
+    // ----- Simple login overlay to protect app (optional) -----
+    const pwd = appSettings.librarianPassword || '';
+    if(pwd){
+      const overlay = document.createElement('div'); overlay.style.position='fixed'; overlay.style.top='0'; overlay.style.left='0'; overlay.style.right='0'; overlay.style.bottom='0'; overlay.style.background='rgba(0,0,0,0.6)'; overlay.style.display='flex'; overlay.style.alignItems='center'; overlay.style.justifyContent='center'; overlay.style.zIndex='9999';
+      overlay.innerHTML = `<div style='background:#fff;padding:20px;border-radius:10px;max-width:320px;width:100%'><h3>Enter Librarian Password</h3><input id='loginPwd' type='password' style='width:100%;padding:8px;margin-top:8px;border-radius:6px;border:1px solid #ddd'><div style='margin-top:8px;display:flex;gap:8px;justify-content:flex-end'><button id='loginBtn'>Login</button></div></div>`;
+      document.body.appendChild(overlay);
+      document.getElementById('loginBtn').addEventListener('click', ()=>{ const v = document.getElementById('loginPwd').value; if(v===appSettings.librarianPassword){ document.body.removeChild(overlay); } else alert('Wrong password'); });
+    }
+
+    // ----- Dark mode styles -----
+    const style = document.createElement('style'); style.innerHTML = `
+      body.dark-mode{ background:#0b1220; color:#dfe7ff }
+      body.dark-mode .wrap{ background:#071126 }
+      body.dark-mode input, body.dark-mode select, body.dark-mode textarea{ background:#07132a; color:#dfe7ff; border:1px solid #213046 }
+      body.dark-mode table th{ background:#0b2a66 }
+    `; document.head.appendChild(style);
+
+    // ----- End of additions -----
+
+    // ----- Expose for debugging -----
+    window.appSettings = appSettings;
+
+    // ----- End of file -----
+
+    // ----- Init render again to reflect inserted UI -----
+    renderAll();
+
+</script></body>
+</html><!-- Backup Filter Options --><div class="backup-section container">
+    <h2>Select Backup Range</h2>
+    <select id="backupRange">
+        <option value="all">Last Backup (All Data)</option>
+        <option value="30">Last 30 Days</option>
+        <option value="7">Last 7 Days</option>
+        <option value="3">Last 3 Days</option>
+        <option value="custom">Custom Date Range</option>
+    </select><div id="customDateRange" style="display:none;">
+    <label>From Date:</label>
+    <input type="date" id="fromDate">
+    <label>To Date:</label>
+    <input type="date" id="toDate">
+</div>
+
+<button onclick="backupWithRange()">Backup to Google Form</button>
+
+</div><script>
+// Show custom date inputs
+const rangeSelect = document.getElementById('backupRange');
+rangeSelect.addEventListener('change', () => {
+    document.getElementById('customDateRange').style.display =
+        rangeSelect.value === 'custom' ? 'block' : 'none';
+});
+
+// Backup with date filter
+function backupWithRange() {
+    const range = document.getElementById('backupRange').value;
+    let from = null, to = null;
+
+    if (range === 'custom') {
+        from = new Date(document.getElementById('fromDate').value);
+        to = new Date(document.getElementById('toDate').value);
+    }
+
+    // Filter stored issue logs based on date
+    let issues = JSON.parse(localStorage.getItem('issues')) || [];
+    let filtered = [];
+
+    if (range === 'all') {
+        filtered = issues;
+    } else if (range === '30' || range === '7' || range === '3') {
+        const days = parseInt(range);
+        const today = new Date();
+        const past = new Date();
+        past.setDate(today.getDate() - days);
+
+        filtered = issues.filter(item => {
+            const d = new Date(item.issueDate);
+            return d >= past && d <= today;
+        });
+    } else if (range === 'custom') {
+        filtered = issues.filter(item => {
+            const d = new Date(item.issueDate);
+            return d >= from && d <= to;
+        });
+    }
+    // Send filtered data to Google Form
+    const formURL = localStorage.getItem('googleFormURL');
+    const fieldStudent = localStorage.getItem('googleFieldStudent');
+    const fieldBook = localStorage.getItem('googleFieldBook');
+    const fieldIssue = localStorage.getItem('googleFieldIssue');
+    const fieldReturn = localStorage.getItem('googleFieldReturn');
+
+    if (!formURL) {
+        alert('Google Form not configured!');
+        return;
+    }
+
+    filtered.forEach(row => {
+        const body = new URLSearchParams();
+        body.append(fieldStudent, row.studentName);
+        body.append(fieldBook, row.bookName);
+        body.append(fieldIssue, row.issueDate);
+        body.append(fieldReturn, row.returnDate || "");
+
+        fetch(formURL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body
+        });
+    });
+
+    alert('Backup sent successfully for ' + filtered.length + ' entries!');
+
+    alert('Backup feature added. Filtering logic will be implemented next.');
+}
+</script></body>
+</html>
